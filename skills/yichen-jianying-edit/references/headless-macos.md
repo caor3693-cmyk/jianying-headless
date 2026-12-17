@@ -24,7 +24,7 @@
 
 ```bash
 python3 SKILL/scripts/headless_draft.py doctor
-python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled/compiled.json --name 本次新草稿名 --out WORK/headless-plan.json
+python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled-v1/compiled.json --name 本次新草稿名 --out WORK/headless-plan.json
 python3 SKILL/scripts/headless_draft.py build --plan WORK/headless-plan.json --out WORK/headless-build
 python3 SKILL/scripts/headless_draft.py verify-build --build WORK/headless-build
 python3 SKILL/scripts/headless_draft.py publish --build WORK/headless-build --audit WORK/headless-publish
@@ -35,11 +35,11 @@ python3 SKILL/scripts/headless_draft.py verify --build WORK/headless-build --rep
 
 `build` 可以在剪映运行时进行；`publish` / `resume-publish` 必须完全关闭编辑器，不能在签名检查还没完成时提前打开剪映。`verify` 是结构回读，保存并退出后执行，避免读取保存中的镜像；它不代替播放验收。
 
-有编译音效提示时：
+若口播计划含音效提示，先核实缓存与使用权限，再用下面两行替代上面的 `from-compiled`，然后继续 `build`。两种转换只选一种。
 
 ```bash
 python3 SKILL/scripts/headless_draft.py cached-sound --name 啵1
-python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled/compiled.json --name 本次新草稿名 --out WORK/headless-plan.json --cached-sounds-as-local
+python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled-v1/compiled.json --name 本次新草稿名 --out WORK/headless-plan.json --cached-sounds-as-local
 ```
 
 这项选择只支持已固定字节身份的本机「啵1」缓存。资源本身复制为本地音频，不保留在线音效的授权/资源身份。MP3 解码时长可能短于音效库显示时长，转换器保留实际可解码部分并报告差异；重复音效发生重叠时使用独立音轨，不裁掉事件。其他已合法取得的音频可直接写入下面的本地计划。
@@ -75,7 +75,7 @@ python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled/c
 - 速度范围 0.1–8；`volume` 是 0–4 线性增益。保持音高当前没有独立计划字段，不能宣称已经精确控制该开关。需要指定时原生核对或另行扩展。
 - 视频额外支持 `scale`（统一缩放，默认 1）、`x/y`（默认 0）、`rotation`（默认 0）、`opacity`（0–1，默认 1）。它们不是像素坐标；按剪映画面实测调整。文字默认 `y=-0.78`，多行或画面主体不同不要盲用默认位置。
 - 文字支持 `size`、`x/y`、`color`、`border_color`、`border_width` 和可选的 `font_path`；颜色为 `#RRGGBB`。省略 `font_path` 时使用原有内置中文字库，指定时直接使用绝对路径对应的本地静态 `.otf` / `.ttf`，如 `"font_path": "/absolute/path/SourceHanSerif-Bold.otf"`。文件缺失、损坏或格式不支持会报错，不回落到默认字体。普通字号与描边使用原生内部值，不等同于 CSS px。emoji 使用 UTF-16 长度范围写入。
-- 字体按内容 hash 复制到草稿 `Resources/headless-fonts/`，同字节字体只保留一份文件；`build.json` 的 `font_assets` 单独记录依赖，不进入视频/音频媒体库。创建时同步写入文字材料和富文本样式的字体路径，`verify-build` / `verify` 检查两处绑定及字体字节，原生导出暂存也复制并映射字体。构建后不再依赖原字体文件。当前不接受字体名称、URL、TTC/OTC 字体集合、可变字体或在线账号字体；每个文字片段使用一个字体，字重由字体文件决定。Hypit 转换见 [素材与字体交接](hypit-handoff.md)。独立 TTF/CFF 样例已完成本机 11.5.0 显示、可编辑性、保存重开及原生渲染检查；使用本机构建的 codec，完整编辑回读仍触发上游默认速度字段问题。具体环境与限制见核心项目 `docs/LOCAL-FONTS.md`，每个实际项目仍须验收。
+- 字体按内容 hash 复制到草稿 `Resources/headless-fonts/`，同字节字体只保留一份文件；`build.json` 的 `font_assets` 单独记录依赖，不进入视频/音频媒体库。创建时同步写入文字材料和富文本样式的字体路径，`verify-build` / `verify` 检查两处绑定及字体字节，原生导出暂存也复制并映射字体。构建后不再依赖原字体文件。当前不接受字体名称、URL、TTC/OTC 字体集合、可变字体或在线账号字体；每个文字片段使用一个字体，字重由字体文件决定。Hypit 转换见 [素材与字体交接](hypit-handoff.md)。本仓库已通过 11.5.0 的字体新建与副本编辑回读。其他机器和 11.4.2 的字体流程仍待验证，见核心项目 `docs/ISSUE-REMEDIATION.md` 第 6 项。
 - 输入视频当前限制 H.264/HEVC、单视频流及最多一条音频流，拒绝旋转元数据及未知像素格式；不偷偷转码。`video` 轨也可直接使用 PNG、JPEG 和 GIF，按实际编码识别媒体类型并保留原文件。静态图片不能指定源偏移或非 1 倍速度；GIF 暂不接受超过实际动画时长的循环延长。APNG、复合片段、文字/自定义蒙版、未采集的滤镜/特效/花字、除叠化外的转场和在线模板尚未接入新计划，未知字段会报错。
 - 创建时为每个源文件复制一个内容 hash 命名的草稿内素材。源路径不再是播放依赖；不要清理草稿 `Resources`。不写剪映全局 bookmark，也不携带用户账号或在线签名 URL。
 
@@ -109,7 +109,11 @@ python3 SKILL/scripts/headless_draft.py from-compiled --compiled WORK/compiled/c
 
 首页索引原件及替换前后的扩展属性保存在审计目录。quarantine 等安全属性必须原样保留；当前 macOS 会为替换 inode 赋予不同的 `com.apple.provenance` 字节，该唯一变化单独记录，不能为了通过检查移除它或其他属性。
 
-若出现目录已写入、但首页登记失败，查看本次审计 `published.json` 后可以：
+登记中断后先看本次审计的 `failure.json` 或报错中的恢复建议。单凭 `published.json` 无法判断索引是否已替换。
+
+- 目标目录尚未创建时，排除故障后用新的审计目录执行 `publish`。
+- 索引已替换或已有登记时，先核对首页索引并执行 `verify`。
+- 只在草稿已落位、索引尚未登记且目录与构建清单一致时，用新审计目录继续登记。无法确定阶段时保留现场并先核对。
 
 ```bash
 python3 SKILL/scripts/headless_draft.py resume-publish --build WORK/headless-build --audit WORK/headless-resume

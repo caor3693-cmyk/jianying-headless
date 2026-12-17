@@ -108,7 +108,7 @@ python3 skills/yichen-jianying-edit/scripts/headless_draft.py verify-build \
 字体名和 CSS 字重不自动映射为文件。若标题、字幕使用不同字体，转换时分别指定文件；
 当前不处理同一片段内的多字体富文本，也不提供通用 Hypit 工程解析器。
 规则和完整步骤见 [Skill 字体交接说明](../skills/yichen-jianying-edit/references/hypit-handoff.md)。
-此功能不改变上方历史案例的验证记录。独立字体样例已完成本机原生显示、可编辑性、保存重开及渲染检查；使用本机构建的 codec，完整编辑回读仍触发上游默认速度字段问题。环境与结果见 [字体验证记录](LOCAL-FONTS.md#native-acceptance-2026-09-20)，不代表上述 Hypit 案例的排版差异已经修复。
+[贡献者原始记录](LOCAL-FONTS.md#contributor-reported-native-acceptance-2026-09-20)中的默认速度回读失败发生在早期字体补丁。本仓库随后在 11.5.0 上通过了[字体新建和副本编辑的完整回读](ISSUE-REMEDIATION.md)。上方案例的排版差异仍需逐项核对。
 
 ## 案例证据与分发边界
 

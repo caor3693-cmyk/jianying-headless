@@ -43,16 +43,33 @@
 
 脚本均位于 Skill 的 `scripts/`。下列 `WORK`、`SKILL` 表示本次工作目录和 Skill 目录；实际调用使用绝对路径，并保留每一版新文件。
 
+源片转写按需选择一条路径。已有同源逐词稿可直接准备计划。有已独立核实来源的旧缓存时，只执行下面的 `adopt`。确需新转写且已获本次服务授权时，才执行 `run`。
+
+```bash
+python3 SKILL/scripts/asr_once.py adopt --source SOURCE --cache CACHE --expect-source-sha HASH --ledger WORK/asr-ledger
+```
+
+没有可用转写且已获授权时才新提交。
+
 ```bash
 python3 SKILL/scripts/asr_once.py run --source SOURCE --ledger WORK/asr-ledger
-python3 SKILL/scripts/asr_once.py adopt --source SOURCE --cache CACHE --expect-source-sha HASH --ledger WORK/asr-ledger
+```
+
+确认删留后编译，渲染首版复查音频。
+
+```bash
 python3 SKILL/scripts/edit_plan.py compile --plan WORK/edit-plan.json --out WORK/compiled-v1
 python3 SKILL/scripts/edit_plan.py render-audio --plan WORK/compiled-v1/compiled.json --out WORK/voice-v1.wav --work WORK/audio-render-v1
+```
+
+首版复转写前确认本次授权覆盖剪后音频。
+
+```bash
 python3 SKILL/scripts/asr_once.py run --source WORK/voice-v1.wav --ledger WORK/asr-ledger
 ```
 
 `asr_once.py` 的一次请求记录以素材内容 hash 为键。完成结果复用；不明状态、旧 pending 文件或未经绑定的旧缓存会阻止新提交。默认没有 `force` 开关。恢复长任务应使用原执行器与已保存的 request ID；不要为了绕过状态另换 ledger 目录重提。
 
-确认参数和删留决定后，用 `headless_draft.py from-compiled` 转换并无界面创建，命令见 [headless-macos.md](headless-macos.md)。本发行不包含旧版模板适配器 `native_draft.py`，不调用未分发的脚本。
+按[转换步骤](headless-macos.md#正常调用)将 `WORK/compiled-v1/compiled.json` 转为多轨计划。示例含「啵1」，需先走音效分支。转换只写计划，之后再构建并验证草稿。本发行不包含旧版模板适配器 `native_draft.py`。
 
 ASR 执行器不随 Skill 分发。默认寻找当前用户目录的 `scripts/transcribe.py`，也可用 `YICHEN_ASR_EXECUTOR` 指定绝对路径；执行前确认其兼容本脚本所需参数，并有本次服务调用授权。没有转写依赖时可直接使用用户提供的同源时间戳计划。

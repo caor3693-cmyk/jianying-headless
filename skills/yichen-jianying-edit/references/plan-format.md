@@ -34,7 +34,7 @@
 - `check_decisions_pending=false` 只能在 CHECK 项已经解决后填写。草稿中间版可继续准备，但不能把未决定的删除伪装成最终计划。
 - `protect` 为保留词的有效发音区间，可按词列多个。只有明确无语音、且确实需要保留的画面才用空列表。
 - 编译器向内选择可容纳完整发音的整帧区间，不自动延长保留区间。无解时报错，应调整低能量处的边界，而不是删保护词来通过检查。
-- 一条字幕可以跨多个保留片段；起止点必须仍在保留内容中，文字仅包含保留语义。编译器增加 20ms/40ms 的轻微显示余量并裁掉相邻字幕重叠。
+- 字幕可跨片段，端点和语义限于保留内容。原片和映射后都须先起后止，再前扩 20ms、后扩 40ms，裁去越界与重叠。
 - 音效事件落在删除区间时默认报错。确认应随下一段保留内容开始时，可显式设置 `"snap": "next"`。
 - `voice_volume` 是线性增益；先检查源音量与峰值，再决定是否调整，不机械套用 2 倍。
 - 编译器只生成口播映射、普通字幕和白名单音效提示。输出转为 [headless-macos.md](headless-macos.md) 的多轨计划后，可以按用户需求加入本地 BGM、其他音效和 B-roll；无界面新计划的 build/verify 会核对这些内容。需在线账号资源时再使用原生 UI。
@@ -70,6 +70,6 @@ python3 SKILL/scripts/asr_once.py run --source WORK/voice-v1.wav --ledger WORK/a
 
 `asr_once.py` 的一次请求记录以素材内容 hash 为键。完成结果复用；不明状态、旧 pending 文件或未经绑定的旧缓存会阻止新提交。默认没有 `force` 开关。恢复长任务应使用原执行器与已保存的 request ID；不要为了绕过状态另换 ledger 目录重提。
 
-按[转换步骤](headless-macos.md#正常调用)将 `WORK/compiled-v1/compiled.json` 转为多轨计划。示例含「啵1」，需先走音效分支。转换只写计划，之后再构建并验证草稿。本发行不包含旧版模板适配器 `native_draft.py`。
+按[转换步骤](headless-macos.md#正常调用)把 `WORK/compiled-v1/compiled.json` 转成多轨计划，再构建验证。示例含「啵1」，先核对缓存和使用权限。本版不含旧适配器 `native_draft.py`。
 
 ASR 执行器不随 Skill 分发。默认寻找当前用户目录的 `scripts/transcribe.py`，也可用 `YICHEN_ASR_EXECUTOR` 指定绝对路径；执行前确认其兼容本脚本所需参数，并有本次服务调用授权。没有转写依赖时可直接使用用户提供的同源时间戳计划。

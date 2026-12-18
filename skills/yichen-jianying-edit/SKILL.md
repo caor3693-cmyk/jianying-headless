@@ -53,6 +53,5 @@ description: 在装有匹配版本剪映的 Apple Silicon Mac 上，无界面生
 
 ## 安装范围与许可
 
-该 Skill 与公开核心项目分别安装；只安装 Skill 不包含完整后端。
 代码许可、剪映协议、素材许可和账号权益分别适用。相关声明见
 [运行依赖与来源](references/dependencies-and-notices.md)。

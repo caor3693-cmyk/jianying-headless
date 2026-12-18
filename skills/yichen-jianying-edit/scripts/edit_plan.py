@@ -25,6 +25,12 @@ def number(value, label):
     return float(value)
 
 
+def subtitle_text(value):
+    if not isinstance(value, str) or not value.strip() or '\x00' in value:
+        raise ValueError('Subtitles require non-empty text without NUL.')
+    return value.strip()
+
+
 def compile_plan(raw):
     if raw.get('schema') != 'jianying-edit-plan/v1':
         raise ValueError('Unsupported plan schema.')
@@ -88,11 +94,17 @@ def compile_plan(raw):
         raise ValueError('Plan must retain some source material.')
 
     def project(t, snap_next=False):
-        microseconds = round(number(t, 'source time') * 1e6)
+        if not 0 <= t <= duration:
+            raise ValueError('Source time is outside the media.')
+        microseconds = round(t * 1e6)
         for r in ranges:
             a, b = r['source_start_us'], r['source_start_us'] + r['source_duration_us']
             if a - 1 <= microseconds <= b + 1:
-                return r['target_start_us'] + round((min(max(microseconds, a), b) - a) / speed)
+                # The frame cursor and each source span round independently.
+                # Keep interior points within the segment and use its exact end.
+                span = r['target_duration_us']
+                offset = span if microseconds >= b else min(span, round(max(0, microseconds - a) / speed))
+                return r['target_start_us'] + offset
             if snap_next and microseconds < a:
                 return r['target_start_us']
         raise ValueError('A subtitle or cue endpoint is inside deleted source: %s' % t)
@@ -100,11 +112,17 @@ def compile_plan(raw):
     total = round(frame_cursor * 1e6 / fps)
     subtitles = []
     for cue in raw['subtitles']:
-        text = cue['text'].strip()
-        if not text or '\x00' in text:
-            raise ValueError('Subtitles require non-empty text.')
-        start = max(0, project(cue['start']) - 20000)
-        end = min(total, project(cue['end']) + 40000)
+        text = subtitle_text(cue['text'])
+        # Rounding and display padding can hide a reversed or empty source interval.
+        source_start = number(cue['start'], 'subtitle start')
+        source_end = number(cue['end'], 'subtitle end')
+        if source_end <= source_start:
+            raise ValueError('Subtitle must have positive duration in the source.')
+        start, end = project(source_start), project(source_end)
+        if end <= start:
+            raise ValueError('Subtitle has no duration on the retained timeline.')
+        start = max(0, start - 20000)
+        end = min(total, end + 40000)
         if end <= start or (subtitles and start < subtitles[-1]['start_us']):
             raise ValueError('Subtitle order or duration is invalid.')
         subtitles.append({'start_us': start, 'end_us': end, 'text': text})
@@ -121,7 +139,7 @@ def compile_plan(raw):
         gain = number(event.get('volume', 0.13), 'sound volume')
         if not 0 <= gain <= 1:
             raise ValueError('Sound volume must be between 0 and 1.')
-        start = project(event['source_time'], event.get('snap') == 'next')
+        start = project(number(event['source_time'], 'sound time'), event.get('snap') == 'next')
         start = round(round(start * fps / 1e6) * 1e6 / fps)
         if start + 366666 > total:
             raise ValueError('Sound cue would extend beyond the final video.')
@@ -171,14 +189,17 @@ def validate_compiled(plan):
             raise ValueError('Compiled timeline is not aligned to its frame grid.')
     if cursor != plan['duration_us'] or frames != plan['frames']:
         raise ValueError('Final duration disagrees with video timeline.')
-    previous = -1
+    previous = 0
     for s in plan['subtitles']:
+        if type(s['start_us']) is not int or type(s['end_us']) is not int:
+            raise ValueError('Compiled subtitle times must be integer microseconds.')
         if not previous <= s['start_us'] < s['end_us'] <= cursor:
             raise ValueError('Subtitle timing is invalid.')
-        if not isinstance(s['text'], str) or not s['text'].strip():
-            raise ValueError('Compiled subtitle text is empty.')
+        subtitle_text(s['text'])
         previous = s['end_us']
     for cue in plan['sfx']:
+        if type(cue['start_us']) is not int or type(cue['duration_us']) is not int:
+            raise ValueError('Compiled sound times must be integer microseconds.')
         if cue.get('name') != '啵1' or cue['duration_us'] != 366666:
             raise ValueError('Compiled sound cue is outside the native allowlist.')
         if not 0 <= cue['start_us'] < cue['start_us'] + cue['duration_us'] <= cursor:
